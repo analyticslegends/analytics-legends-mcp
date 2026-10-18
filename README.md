@@ -1,10 +1,10 @@
 <!-- mcp-name: ai.analyticslegends/sap-analytics -->
 
-# Analytics Legends — SAP Analytics MCP Server
+# Analytics Legends — SAP AI & Analytics MCP Server
 
 A **read-only** [Model Context Protocol](https://modelcontextprotocol.io) server over a
-curated corpus of the **SAP analytics services market**: who delivers SAP Datasphere,
-Business Data Cloud, SAP Analytics Cloud and BW/4HANA work, what the contract market
+curated corpus of the **SAP AI & analytics services market**: who delivers SAP Business AI
+and Joule, Business Data Cloud, SAP Datasphere, SAP Analytics Cloud and BW/4HANA work, what the contract market
 looks like, what the day rates are, what the vocabulary means, and what has just
 happened.
 
@@ -20,6 +20,11 @@ https://analyticslegends.ai/mcp        streamable-http
 
 The public tools need no credential.
 
+Looking for an MCP server that connects to your **own** SAP system (BTP, CAP, UI5, Fiori,
+ABAP, Datasphere…)? This one serves market data, not your tenant — the
+[catalogue of SAP MCP servers](https://analyticslegends.ai/guides/sap-mcp-servers/)
+lists the official SAP, AWS and community servers, verified on their own pages.
+
 ---
 
 ## Connect
@@ -29,7 +34,7 @@ The public tools need no credential.
 
 ```bash
 claude mcp add --transport http analytics-legends https://analyticslegends.ai/mcp
-# with a subscriber key, to open the six gated tools:
+# with a subscriber key, to open the eight gated tools:
 claude mcp add --transport http analytics-legends https://analyticslegends.ai/mcp \
   --header "Authorization: Bearer alk_…"
 ```
@@ -64,7 +69,7 @@ analyticslegends.ai account, not a delegated identity.
 </details>
 
 <details>
-<summary><b>With a subscriber key</b> (opens the six gated tools)</summary>
+<summary><b>With a subscriber key</b> (opens the eight gated tools)</summary>
 
 ```json
 {
@@ -86,11 +91,11 @@ surface — this README is a copy, and a copy can drift.
 
 ---
 
-## The 20 tools
+## The 22 tools
 
-**Fourteen are public and unauthenticated.** Six need a subscriber key; they are
+**Fourteen are public and unauthenticated.** Eight need a subscriber key; they are
 **listed and refuse by name**, never hidden — an agent can see what it is missing.
-Three open at Consultant, three at Legend, and the MCP Pass opens all six.
+Three open at Consultant, five at Legend, and the MCP Pass opens all eight.
 
 | Tool | Answers |
 |---|---|
@@ -114,6 +119,8 @@ Three open at Consultant, three at Legend, and the MCP Pass opens all six.
 | 🔒 `find_sap_clients` | The SAP end-customer corpus — who *runs* SAP |
 | 🔒 `get_sap_client_profile` | One end-customer's SAP footprint and analytics estate |
 | 🔒 `get_firm_intel` | A firm's practice size, partner level, delivery flags |
+| 🔒 `get_expansion_brief` | Before opening in another region: providers, SAP end-customers and openings there, and the brand families bridging your home region to it |
+| 🔒 `find_partner_candidates` | The local providers of a target country or region to partner with, subcontract to, or acquire |
 
 Every tool is annotated `readOnlyHint: true`. The server writes nothing, anywhere.
 
@@ -147,7 +154,7 @@ Retrieval with attribution is permitted. **Training-data use is not.**
 
 ## Subscriptions
 
-The six gated tools open with an
+The eight gated tools open with an
 [analyticslegends.ai](https://analyticslegends.ai/pricing/) subscription (Consultant or
 above), or with the **MCP Pass** (€39.90/month) — the machine-access subscription: this
 server's entire paid tranche, no web subscriber screens.
