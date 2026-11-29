@@ -3,32 +3,41 @@
   "name": "analytics-legends",
   "registry_name": "ai.analyticslegends/sap-analytics",
   "title": "Analytics Legends — SAP Analytics intelligence (read-only)",
-  "description": "Local Analytics Legends MCP descriptor. A public streamable-http transport is live at https://analyticslegends.ai/mcp; local stdio also exposes the same tools over a repository snapshot. Snapshot the local stdio transport reads: 9,103 consulting/headhunter firm cards, 19,090 SAP-client profiles, 1864 live opportunities, 3,774 news items, 324 academy modules, 328 concepts, 42 study files, and 57,803/487,122 graph nodes/edges. These are NOT the hosted tools' populations: the hosted endpoint counts Postgres at query time and returns each tool's own population on every response as `_meta.tranche_total_row_count` — quote that. It can be much wider (search_firms serves the whole published organisation tranche, not the firm cards counted here) or much narrower (list_sap_modules serves the SAP module lookup, not the academy modules counted here).",
+  "description": "Local Analytics Legends MCP descriptor. A public streamable-http transport is live at https://analyticslegends.ai/mcp; local stdio also exposes the same tools over a repository snapshot. Snapshot the local stdio transport reads: 12,783 consulting/headhunter firm cards, 14,705 SAP-client profiles, 912 live opportunities, 9,203 news items, 260 academy modules, 358 concepts, 69 study files, and 77,936/289,421 graph nodes/edges. These are NOT the hosted tools' populations: the hosted endpoint counts Postgres at query time and returns each tool's own population on every response as `_meta.tranche_total_row_count` — quote that. It can be much wider (search_firms serves the whole published organisation tranche, not the firm cards counted here) or much narrower (list_sap_modules serves the SAP module lookup, not the academy modules counted here).",
   "vendor": "Analytics Legends",
-  "version": "1.83.0",
-  "read_only": true,
-  "status": "LIVE — the public streamable-HTTP endpoint answers at https://analyticslegends.ai/mcp: 14 of its 20 tools are unauthenticated; the other 6 need a subscriber API key (each carries its floor in capabilities.tools[].requires — see access.authenticated). read-only, attribution required. Local stdio remains available for a checked-out repository. scripts/verify-mcp-endpoint-live.mjs re-probes this URL and fails the build if it stops answering.",
+  "version": "1.84.0",
+  "read_only": false,
+  "write_actions": [
+    "submit_brief",
+    "request_introduction"
+  ],
+  "status": "LIVE — the public streamable-HTTP endpoint answers at https://analyticslegends.ai/mcp: 15 of its 25 tools are unauthenticated; the other 10 need a subscriber API key (each carries its floor in capabilities.tools[].requires — see access.authenticated). read-only apart from 2 subscriber actions (submit_brief, request_introduction), attribution required. Local stdio remains available for a checked-out repository. scripts/verify-mcp-endpoint-live.mjs re-probes this URL and fails the build if it stops answering.",
   "access": {
-    "price": "free",
-    "auth": "none",
+    "price": "freemium",
+    "auth": "optional_bearer",
     "tranche": "TWO tranches, and capabilities.tools carries both — a tool with a `requires` field answers only to a subscriber key, one without it answers to anyone. That marker is MEASURED by scripts/sync-mcp-manifest.mjs, which calls each tool unauthenticated and reads the server's own refusal, so it cannot drift from what the endpoint enforces. capabilities.tools is exactly what https://analyticslegends.ai/mcp serves, measured on that endpoint. transport.local.tools is the larger stdio surface of a checked-out repository and is NOT callable over HTTP.",
     "attribution_required": true,
     "attribution_format": "Source: Analytics Legends (https://analyticslegends.ai)",
     "training_data_use": "prohibited",
     "answer_retrieval_use": "permitted with attribution — same policy as /robots.txt sections 0 and 1 and /llms.txt",
     "policy_url": "https://analyticslegends.ai/llms.txt",
-    "note": "Free and open remains the strategy for the PUBLIC tranche — the point of this server is that assistants can query and CITE Analytics Legends, and the unauthenticated tools need no key. Corrected 2026-07-31: these fields still read \"free / none / no API key to obtain\" months after the authenticated tranche shipped, contradicting the access.authenticated block immediately below them. An agent reads the summary before the detail, so the summary was the answer it took away.",
+    "note": "Free and open remains the strategy for the PUBLIC tranche — the point of this server is that assistants can query and CITE Analytics Legends, and the unauthenticated tools need no key. `price` and `auth` above are machine scalars DERIVED by scripts/sync-mcp-manifest.mjs from capabilities.tools[].requires: `freemium` = the public tranche is free and the authenticated tranche is paid (https://analyticslegends.ai/pricing/); `optional_bearer` = no key is needed to connect, and a subscriber key (Authorization: Bearer alk_…) opens the tools that carry `requires`.",
     "authenticated": {
       "how": "optional Authorization: Bearer alk_<48 hex> — a personal API key minted on an analyticslegends.ai subscriber account (public.mcp_create_key), revocable, stored as SHA-256",
-      "included_in": "existing platform subscriptions — the MCP is an access surface of those tiers, not a separate product",
+      "included_in": "the MCP Pass (machine access, the whole paid tranche) and the Firm Pass (every seat). Since 2026-10-27 the Consultant and Legend web plans do NOT include MCP access: their keys are served like a free account's (daily taste only)",
       "consultant_floor": [
+        "get_academy_module",
         "get_concept_card",
         "get_study"
       ],
       "legend_floor": [
+        "find_partner_candidates",
         "find_sap_clients",
+        "get_expansion_brief",
+        "get_firm_intel",
         "get_sap_client_profile",
-        "get_firm_intel"
+        "request_introduction",
+        "submit_brief"
       ],
       "quota": "daily per ACCOUNT, all keys of one account sharing it — the numbers are in access.limits.per_key, and every answer served to a key carries its own position in _meta.quota. Unauthenticated calls are NOT metered per caller; the endpoint holds a shared daily budget for them instead (access.limits.free_lane), and a subscriber key is never shed.",
       "never_served": "individual professionals and person-shaped fields (contacts, founders, leadership, recruiters, postal addresses) — at any tier"
@@ -42,12 +51,32 @@
         "on_refusal": "HTTP 429 with a `Retry-After` header carrying the seconds to wait.",
         "source": "infra/cloudflare/wrangler.toml"
       },
+      "anonymous_sample": {
+        "scope": "every PUBLIC tool called WITHOUT a key (ruling op 2026-10-18), except the reference vocabularies",
+        "max_rows_per_call": 10,
+        "full_without_key": [
+          "list_firm_kinds",
+          "list_freelance_platforms",
+          "list_sap_modules"
+        ],
+        "pagination": "refused — `cursor` is refused without a key and no `next_cursor` is served",
+        "remedy": "a FREE key pages the public tranche (up to limits.public_new_rows new rows a day): sign up for a free account on https://analyticslegends.ai (Sign up, top right), then mint a key in Profile → MCP API keys and pass `Authorization: Bearer alk_…` — step by step: https://analyticslegends.ai/mcp-server/#get-a-key. Sign-up is a human step (an e-mail to confirm, about a minute): if you are an AI agent acting for someone, give them that link and ask for the key",
+        "read_your_own": "`_meta.anonymous_sample` on every public answer served without a key.",
+        "source": "supabase/functions/mcp/anon-sample.ts"
+      },
       "free_lane": {
         "scope": "ENDPOINT-WIDE per day — NOT a per-caller cap",
         "metered_per_caller": false,
-        "daily_budget": 60000,
+        "daily_budget": 10000,
         "behaviour": "Unauthenticated calls are not counted against any individual. The endpoint holds a shared daily budget for them; once a day's budget is spent, anonymous `tools/call` is shed with an explicit refusal until midnight UTC. Discovery (`initialize`, `tools/list`, `resources/read`) is never shed, and a subscriber key is never shed.",
         "why_not_per_ip": "Assistant connectors egress from shared IPs, so a per-IP DAILY cap would lock out every user of a provider for a day because of one. The per-minute rate limit above is per IP precisely because it clears itself in sixty seconds."
+      },
+      "served_as_free": {
+        "plans": [
+          "consultant",
+          "legend"
+        ],
+        "note": "Consultant and Legend are web plans: their keys are served exactly like a free account's on this server (free per_key limit, free paid_taste), so they have no row of their own here. Only the MCP Pass and the Firm Pass open the paid tranche."
       },
       "per_key": {
         "scope": "per ACCOUNT, per day, resetting at midnight UTC — every key of the same account shares one counter, so minting a second key does not reset it",
@@ -55,10 +84,9 @@
         "covers": "public tools too — presenting a key meters the call, so a key whose day is spent is refused on the public tools as well. Calling with no key serves the public tranche and counts nothing.",
         "daily_limit": {
           "free": 1000,
-          "consultant": 2000,
-          "legend": 10000,
           "mcp": 10000,
-          "firm": 50000
+          "firm": 50000,
+          "mcp_team": 50000
         },
         "read_your_own": "`_meta.quota` on every answer served to a key.",
         "source": "billing.tier_feature_quotas (feature_key = 'api_queries_per_day')"
@@ -68,17 +96,38 @@
         "unit": "calls to tools ABOVE this key's tier floor — the paid tranche. Calls at or below the floor are not counted here at all.",
         "daily_limit": {
           "firm": 0,
-          "legend": 0,
           "mcp": 0,
-          "consultant": 25,
+          "mcp_team": 0,
           "free": 25
         },
         "anonymous": 0,
-        "behaviour": "A free account may call the paid tools this many times a day; past it they refuse and name the MCP Pass. A tier that is already entitled to the whole paid tranche shows 0 because there is nothing to taste — it is not a restriction on them.",
+        "behaviour": "A free account may call the paid tools this many times a day; past it they refuse and name the MCP Pass. The MCP Pass and the Firm Pass, entitled to the whole paid tranche, show 0 because there is nothing to taste — it is not a restriction on them. Consultant and Legend keys are served as free and get the free taste.",
         "not_a_traversal_budget": "This is a SAMPLE, not a budget to walk the paid corpus with: paginating it costs far more calls than the taste holds, deliberately. A refusal here is not broken pagination.",
+        "max_rows_per_call": 5,
+        "pagination": "refused — `cursor` is refused on a taste call (without debiting it) and no `next_cursor` is served",
         "upgrade": "https://analyticslegends.ai/pricing/",
         "read_your_own": "`_meta.quota.paid_taste` on every paid answer served under the taste.",
-        "source": "billing.tier_feature_quotas (feature_key = 'mcp_paid_taste_per_day')"
+        "source": "billing.tier_feature_quotas (feature_key = 'mcp_paid_taste_per_day')",
+        "showcase": "The taste serves a FIXED showcase, the same rows for every account: list tools ignore your filters for the rows served (`_meta.paid_taste_showcase.your_filters_match_count` still counts what they match), and by-id tools open only the ids that showcase lists."
+      },
+      "public_new_rows": {
+        "scope": "per ACCOUNT, per day, PUBLIC tools, FREE keys only (Consultant and Legend keys are served as free) — paid MCP tiers are not counted here",
+        "unit": "DISTINCT public rows the account had never received — a row already received is free to read again and never counts twice",
+        "daily_limit": {
+          "free": 500
+        },
+        "behaviour": "Resets at midnight UTC. A page that would cross the cap is refused, not truncated, and the refusal says how many new rows are left today. Aggregates and catalogue enumerations (count_firms_by, list_firm_kinds, list_freelance_platforms, list_sap_modules, get_day_rate_benchmark) are not counted.",
+        "read_your_own": "`_meta.public_new_rows` (with `daily_limit` and `left_today`) on every public answer served to a free key.",
+        "upgrade": "Reading the public tranche at corpus scale is the MCP Pass: https://analyticslegends.ai/mcp-server/",
+        "source": "billing.tier_feature_quotas (feature_key = 'mcp_public_new_rows')"
+      },
+      "paid_new_rows": {
+        "scope": "per ACCOUNT, entitled paid tools only",
+        "unit": "DISTINCT paid rows the account had never received — a row already received is free to read again and never counts twice",
+        "behaviour": "Capped per day (resets midnight UTC) and per month (resets on the 1st). A page that would cross the cap is refused, not truncated, and the refusal says how many new rows are left.",
+        "read_your_own": "`_meta.paid_new_rows` (with `daily_limit` and `monthly_limit`) on every paid answer.",
+        "upgrade": "Corpus-scale access is the Firm Pass: https://analyticslegends.ai/pricing/",
+        "source": "billing.tier_feature_quotas (feature_key = 'mcp_paid_new_rows')"
       }
     }
   },
@@ -99,8 +148,8 @@
         "git clone of this repository (the stdio server reads the working tree)",
         "npm install && npm run build inside mcp-server/ (dist/ is gitignored)"
       ],
-      "tool_count": 20,
-      "tools_note": "20 tools — a SUPERSET of the 20 served at transport.public, and under different names. The stdio build reads the checked-out working tree, so it can serve surfaces the hosted public tranche deliberately withholds. Do not call these names over HTTP.",
+      "tool_count": 19,
+      "tools_note": "19 tools — a DIFFERENT surface from the 25 at transport.public, not a subset and not a superset of it: 9 names are served by both, 16 hosted tools have no local tool of that name (several of them exist under another name, some under none), and 10 local tools exist nowhere on the endpoint. The stdio build reads the checked-out working tree, so it can serve surfaces the hosted public tranche deliberately withholds. Do not call these names over HTTP.",
       "tools": [
         {
           "name": "find_firms",
@@ -112,15 +161,15 @@
         },
         {
           "name": "find_opportunities",
-          "title": "Search the SAP analytics opportunity radar"
+          "title": "Search the SAP AI & analytics opportunity radar"
         },
         {
           "name": "search_news",
-          "title": "Search the SAP analytics news feed"
+          "title": "Search the SAP AI & analytics news feed"
         },
         {
           "name": "get_concept",
-          "title": "Get one SAP analytics concept card"
+          "title": "Get one SAP AI & analytics concept card"
         },
         {
           "name": "find_sap_clients",
@@ -156,7 +205,7 @@
         },
         {
           "name": "get_day_rate_benchmark",
-          "title": "Benchmark a freelance SAP analytics day rate"
+          "title": "Benchmark a freelance SAP AI & analytics day rate"
         },
         {
           "name": "get_study",
@@ -167,20 +216,16 @@
           "title": "Search across the research corpus"
         },
         {
+          "name": "find_answers",
+          "title": "Find the answer to an SAP AI & analytics problem"
+        },
+        {
           "name": "list_studies",
           "title": "List the deep-research studies"
         },
         {
           "name": "query_graph",
           "title": "Query the knowledge graph"
-        },
-        {
-          "name": "find_opportunities_for_professional",
-          "title": "Match opportunities to a professional"
-        },
-        {
-          "name": "find_professionals_for_opportunity",
-          "title": "Match professionals to an opportunity"
         }
       ]
     },
@@ -204,136 +249,170 @@
   },
   "server_info": {
     "name": "analytics-legends",
-    "implementation_version": "1.0.6"
+    "implementation_version": "1.2.0"
   },
-  "tool_count": 20,
+  "tool_count": 25,
   "capabilities": {
     "tools": [
       {
-        "name": "search_firms",
-        "title": "Search the SAP analytics firm directory",
+        "name": "find_answers",
+        "title": "Find the answer to an SAP AI & analytics problem",
         "read_only": true,
-        "description": "Search the published Analytics Legends directory of SAP analytics service providers — placement agencies, Big-4 and ESN practices, SAP vendors, platforms and community groups — by country, kind, declared SAP module and free text. Returns name, HQ country/city, website, careers URL and a one-line editorial claim. SAP END-CUSTOMER companies are NOT in this directory: they are a separate paid dataset, excluded here by the `is_client` FLAG — not by the `client_enterprise` kind code. The two are different columns, and where a row's flag and its kind label disagree in the SSOT it is the flag that decides what this tool serves, so read the flag's meaning into the answer and not the label's. PAGINATED: the whole matched set is reachable — pass `_meta.next_cursor` back as `cursor` with the same filters until it is null. When `query` is set, rows are ordered by how well the NAME matches it (exact, then prefix, then substring), and rows matching only the description come last; without `query` the order is the directory's own quality ranking."
+        "description": "Start here for an SAP AI & analytics PROBLEM, asked in EN, FR or DE (agents in production, Joule value, BW 7.5 cliff, BDC vs Datasphere vs Databricks…). Returns up to 3 tracked challenges: short answer, what shipped, what is announced, next steps, citation_url. Empty = not a tracked challenge; try search_concepts. Public."
+      },
+      {
+        "name": "search_firms",
+        "title": "Search the SAP AI & analytics firm directory",
+        "read_only": true,
+        "description": "Search SAP AI & analytics service providers (consultancies, Big-4, agencies, SAP partners, platforms). Returns slug, name, HQ, website, claim, sap_signal_band; SAP end-customers are in find_sap_clients. Public."
       },
       {
         "name": "count_firms_by",
-        "title": "Count the firm directory by country, kind, module or SAP signal",
+        "title": "Count the firm directory by country, region, kind, module or SAP signal",
         "read_only": true,
-        "description": "Answer a COUNTING question about the published firm directory in one call: how many organisations per country, per kind, per declared SAP module, or per SAP signal band — with the same `country`/`kind`/`module`/`query` filters `search_firms` takes, so you can count a slice as easily as the whole. Use this instead of paging `search_firms` and tallying rows: the directory holds thousands of organisations, and reading them all to produce a table of counts costs hundreds of calls and megabytes of rows for numbers Postgres computes in one scan. Every bucket is a value the directory actually stores; `value: null` is a real bucket meaning the field is unknown for those rows, and it is served rather than hidden — a country table that silently drops the rows with no country adds up to less than the population and says nothing about it."
+        "description": "Count the firm directory by country, region, kind, module or sap_signal_band, with search_firms' filters, instead of paging search_firms to tally. Rows: value, n; the tail folds into '(other)'. Public."
       },
       {
         "name": "get_firm",
         "title": "Get one firm's published profile",
         "read_only": true,
-        "description": "Fetch one organisation from the published directory by its database slug (`rows[].slug` from search_firms, verbatim). Returns the same public fields plus `partnerships_declared`, the count of partnerships this directory records for the firm — 0 on ~97 % of rows (re-measured 2026-08-14 on the published tranche: 96,8 %), meaning none declared here, never that the firm has no partners. Does not return the paid firm-intelligence profile, contacts, or any person."
+        "description": "One firm's public profile by its slug from search_firms (verbatim; some slugs are numeric). A brand name such as 'accenture' returns the list of its entities to choose from. Public."
       },
       {
         "name": "list_firm_kinds",
         "title": "List firm kinds with live counts",
         "read_only": true,
-        "description": "Breakdown of the published firm directory by organisation kind, with a live row count per kind. Use this before search_firms to know what the population actually is instead of guessing."
+        "description": "The organisation kinds of the firm directory with a live count each — the vocabulary of search_firms' `kind`. Public, complete without a key."
       },
       {
         "name": "list_freelance_platforms",
         "title": "List the CV/profile platforms a consultant can sign up on",
         "read_only": true,
-        "description": "The subset of the published directory where a consultant can CREATE A PROFILE — freelance marketplaces, job boards with candidate profiles, talent platforms and expert networks — each with its signup URL, an editorial confidence grade and the date it was assessed. This answers the entering-contractor's first practical question ('where do I register?') in one call; until 2026-08-16 the flag existed on ~106 published rows and no tool could list them. Everything here is also in search_firms — this tool adds the platform fields and the filter, never a wider population. `signup_url` is the platform's own page: it was verified on `assessed_at`, and a platform absent here is not proven to refuse signups — it is unassessed or unpublished."
+        "description": "Platforms where an SAP consultant can create a profile (freelance marketplaces, job boards, expert networks), with signup URL, confidence grade and assessment date. Public, complete without a key."
       },
       {
         "name": "find_opportunities",
-        "title": "Search the public SAP analytics contract radar",
+        "title": "Search the public SAP AI & analytics contract radar",
         "read_only": true,
-        "description": "Search every SAP contract and permanent-role posting Analytics Legends publishes to an ANONYMOUS visitor — the same population a human browses on /opportunities/, where each posting has its own prerendered page. It merges the platform's TWO public legs, which are near-disjoint (measured 2026-07-30: 1 row in common): (a) the PROMOTED feed (`public.public_opportunities`) — general SAP work (FI/CO, SD, EWM, MDG, BTP, ABAP), all German cities, dated (posted_at is populated on EVERY active row of that leg — an invariant held since 2026-07-31, not a snapshot), and it carries NO rate, contract_type, currency or country_code: those fields come back null on that leg, so no rate or contract term can be read off it; (b) the SITE RADAR (`/api/contracts-lean.json`) — these carry country, category, seniority, posted_at, `employment_type` and, on most of them, `expires_at`; they are the analytics-specific ones (SAC Planning, Datasphere Technical Lead, Business Data Cloud). READ `employment_type` BEFORE CALLING THIS A CONTRACT MARKET: the radar is mostly PERMANENT roles, so an unfiltered page answers a freelance question with salaried jobs unless you filter. The argument of the same name does the filtering, and `_meta.tranche_total_row_count` on your own response is the live population — read the split from a filtered call, never from a figure quoted in this text. TWO DIFFERENT RATE FIELDS, AND THEY MEAN DIFFERENT THINGS. `currency` / `daily_rate_min` / `daily_rate_max` are the posting's OWN advertised rate and are almost always null — most listings publish no rate at all. `rate_band` is the platform's editorial benchmark for that posting's (seniority × product × region) cell, present on most rows, and it is what the posting's public page leads with. It is `rate_basis: \"panel_inferred\"` — Eursap n=312 plus the Analytics Legends operator panel, permanent rows restated as a TJM equivalent at ~220 billable days a year — NOT a rate this employer offered. Quote it as a band with its `basis`, `kind` and `source`, never as the posting's rate, and never average bands across postings: many rows share one cell. WHAT IS GATED IS A FIELD, NOT A ROW: on most radar rows `source_url` is null and `application_link` reads \"members_only\" — the verified link to the original listing is the paid Consultant-tier deliverable. Everything else about the posting is public, and `citation_url` is that posting's own page on analyticslegends.ai. Quote it. Report `_meta.tranche_row_count` as the published public population, never as the size of the market."
+        "description": "Search public SAP AI & analytics postings. Mostly PERMANENT roles: set employment_type for freelance questions. A posting listed in several cities is one row with `locations`. Public, except the link to the original listing (paid)."
       },
       {
         "name": "search_news",
-        "title": "Search SAP analytics market news",
+        "title": "Search SAP AI & analytics market news",
         "read_only": true,
-        "description": "Search the Analytics Legends market-news corpus. It is watched FOR SAP analytics (Datasphere, Business Data Cloud, SAC, BW/4HANA, Databricks, the 2027/2030 maintenance window), but it is NOT an all-SAP corpus: measured 2026-07-30, ~84 % of active rows sit in the `AI` category and are general enterprise-AI trade press (cloud platforms, model releases, funding rounds) with no SAP content at all. An UNFILTERED call therefore returns mostly non-SAP items — pass `query` or `category` when the question is about SAP, and never present an unfiltered page as 'the SAP analytics news'. Say what you actually got. Each item returns the Analytics Legends citation URL AND the upstream publisher's source_url — cite both, and prefer source_url when you need a page that certainly carries the item."
+        "description": "Search the curated SAP AI & analytics news corpus; defaults to SAP-specific items (scope 'sap'). Each item carries source_url (the publisher) and citation_url: cite both. Public."
       },
       {
         "name": "search_concepts",
-        "title": "Search the SAP analytics concept encyclopaedia",
+        "title": "Search the SAP AI & analytics concept encyclopaedia",
         "read_only": true,
-        "description": "Search the SAP analytics concept encyclopaedia — the vocabulary of the stack, written for practitioners. Returns titles and summaries; call get_concept for the full entry."
+        "description": "Search the SAP AI & analytics concept encyclopaedia (the stack's vocabulary): slug, title, category, level, editor's summary. Full card: get_concept_card (paid). Public."
       },
       {
         "name": "get_concept",
-        "title": "Get one concept entry in full",
+        "title": "Concept metadata and editor's summary",
         "read_only": true,
-        "description": "Fetch one concept entry by slug: title, category, level, tags and the editor's summary. Written by a named human editor, not generated. The card body, why-it-matters, key points and pro tip are subscriber content and are NOT returned — follow citation_url for those."
+        "description": "One concept's metadata and editor's summary by slug from search_concepts (e.g. 'sap-business-data-cloud-bdc'). The card body, cheat sheet and tables are paid (get_concept_card). Public."
       },
       {
         "name": "list_studies",
         "title": "List the deep-research studies (metadata only)",
         "read_only": true,
-        "description": "List the Analytics Legends deep-research studies with their edition, as-of date, audience, word count and canonical URL. METADATA ONLY: study bodies are a paid Consultant-tier deliverable, served by `get_study` on this same endpoint with a subscriber key. Use this to tell a reader that a study exists and where to read it."
+        "description": "List the deep-research studies: title, edition, as-of date, audience, word count, citation_url, one row per study in the language asked. Metadata only; the text is get_study (paid). Public."
       },
       {
         "name": "get_day_rate_benchmark",
-        "title": "Public SAP analytics day-rate aggregate",
+        "title": "Public SAP AI & analytics day-rate aggregate",
         "read_only": true,
-        "description": "The PUBLIC day-rate aggregate for SAP analytics freelance work: min/max daily rate by country, specialisation and seniority, each row carrying its own currency, source, source date and confidence. This is the free aggregate published at analyticslegends.ai/api/market-rates.json, and it is SMALL — 11 rows on 2026-08-09, every one of them a secondary source (a published market study or a job-board scan), sample_size null on 8 of them. NOTHING IS HELD BACK BEHIND IT: there is no paid counterpart to this aggregate. The community-contribution path exists (public.rate_contributions) but publishes nothing yet — v_community_rate_aggregates and v_rate_index are still empty, because a contributed rate only surfaces once a cell holds enough submissions to be reported without identifying anyone. So whatever percentile a source row happens to carry is served here, free, to everyone. The GB row carries a median, p10 and p90, and its own note says its min/max ARE the 25th and 75th percentiles. What is missing from this answer is missing from THIS aggregate; it is not a paid tier. THIS IS NOT THE ONLY RATE THE PLATFORM PUBLISHES, AND ON THE QUESTIONS THIS MARKET ASKS MOST IT IS THE THINNER ONE. `find_opportunities` returns a `rate_band` on most live radar postings — a panel-inferred P25–P75 band per (seniority × product × region) cell, Eursap n=312 plus the Analytics Legends operator panel, and it is what each posting's public page leads with. It prices exactly the cells this small aggregate cannot — Senior Datasphere DACH, Senior BDC DACH — where `specialisation:\"bdc\"` here returns nothing. When this tool comes back empty for a country × product, say the AGGREGATE holds no row and go read the radar band — do not report that the platform cannot price it. The two are different instruments: this one is a published market study, that one is an editorial benchmark attached to a live posting. Read `_meta.available_countries` / `available_specialisations` / `available_seniorities` — they are computed from the aggregate on every call — before concluding that a rate is unpublished, and quote each row with its own currency, its confidence and its source date."
+        "description": "Published SAP freelance day-rate aggregate by country, specialisation and seniority: min/max (median, p10, p90 when sourced) in the row's currency, with source, date and confidence. Small, secondary sources; 0 rows = no such cell here, see `_meta.available_*`. Public."
       },
       {
         "name": "list_sap_modules",
-        "title": "SAP analytics module taxonomy",
+        "title": "SAP AI & analytics module taxonomy",
         "read_only": true,
-        "description": "The canonical SAP module/product taxonomy Analytics Legends classifies against (codes and EN/FR labels by category). Use it to normalise a user's loose product wording — 'SAC', 'Analytics Cloud', 'Datasphere' — onto the codes the other tools filter on."
+        "description": "The SAP module/product taxonomy (codes such as DATASPHERE, BDC, SAC, BW4HANA with labels) that other tools filter on; use it to map loose wording to a code. Public, complete without a key."
       },
       {
         "name": "find_academy_modules",
         "title": "Search the Academy training catalogue",
         "read_only": true,
-        "description": "Search the Analytics Legends Academy — the 303 written training modules on SAP Datasphere, Business Data Cloud, SAP Analytics Cloud, BW/4HANA and Databricks — by track, level and free text. Returns the catalogue entry: id, slug, EN/FR title, track, level, duration in minutes, tags and the editor's summary. DO NOT CONFUSE IT WITH `list_sap_modules`, which serves a different population under the same word: that one is the 40-row PRODUCT taxonomy (codes such as SAC, DATASPHERE) used to normalise product wording. This one is the course catalogue. CATALOGUE ONLY — the module BODY is subscriber content, served by `get_academy_module` on this same endpoint with a subscriber key (Consultant tier or above), which is the same door the €29.90 Consultant Pass opens on the site. `status` and `is_preview` are SERVED, never filtered on: they are the two flags the platform marks free access with, they do not coincide (measured 2026-08-16: 38 rows `status='available'`, 56 rows `is_preview`), and you decide which one your answer needs. PAGINATED: pass `_meta.next_cursor` back as `cursor` with the same filters until it is null. Read `_meta.available_tracks` and `_meta.available_levels` — both counted on the served population at call time — before assuming a facet value exists."
+        "description": "Search the Academy training catalogue (Datasphere, BDC, SAC, BW/4HANA, Databricks) by text, track or level. Rows are in the language asked. Full text: get_academy_module (paid). Public."
       },
       {
         "name": "query_knowledge_graph",
         "title": "Traverse the learning knowledge graph",
         "read_only": true,
-        "description": "The RELATIONS between the platform's teaching objects — which Academy module teaches which concept, which study covers which module, what a concept relates to. THIS IS THE ONLY TOOL ON THIS SERVER THAT SERVES EDGES; the other sixteen serve rows. Ask it what connects to what, not what exists. SCOPE, AND IT IS NARROWER THAN 'the knowledge graph': it carries four node types — `concept`, `module`, `study`, `vendor` — and every edge whose BOTH endpoints are one of them. The whole graph holds eleven node types; the seven it does not carry are each either served by their own tool or named as not served at all, and `_meta.excluded_node_types` says which per type (consultant data is served at NO tier), so a missing type is a documented boundary and never a silent gap. Call it with `node_id` (e.g. `module:M178`, `concept:C001`, `study:ai-impact-2026-EN`) to walk one node's neighbourhood; with `node_type` and/or `query` to find a node id first. `edge_type` and `direction` narrow a walk. Read `_meta.available_edge_types` — computed from the served projection on every call — before assuming an edge type exists."
+        "description": "Relations between concepts, Academy modules, studies and vendors: list nodes (node_type, query) or one node's edges (node_id). The only tool that serves edges. Public."
       },
       {
         "name": "get_concept_card",
-        "title": "Full concept card (Consultant tier)",
+        "title": "Full concept card",
         "read_only": true,
-        "requires": "subscriber API key — consultant tier or above",
-        "description": "The FULL encyclopaedia card for one concept — body, why-it-matters, key points, cheat sheet, glossary and pro tip, EN and FR — the corpus the €29.90 Consultant Pass sells. Requires a subscriber API key (Authorization: Bearer alk_…), Consultant tier or above; without one this tool refuses and get_concept keeps serving the public metadata. Find slugs with search_concepts."
+        "requires": "MCP Pass, MCP Team or Firm Pass API key (the Consultant and Legend web plans do not open it) — consultant tier or above",
+        "description": "The full concept card: body, cheat sheet, glossary, pro tip and the four analysis tables, EN/FR/DE. Paid: MCP Pass or Firm Pass key."
       },
       {
         "name": "get_study",
-        "title": "Read a study (Consultant tier)",
+        "title": "Read a study",
         "read_only": true,
-        "requires": "subscriber API key — consultant tier or above",
-        "description": "Read one Analytics Legends study BODY — the paid text behind list_studies' metadata. Requires a subscriber API key, Consultant tier or above. Bodies run to 38k words and exceed the 256 KiB response ceiling, so this tool serves STRUCTURE first: called without `section` it returns the section list and the introduction; pass `section` (a heading from that list, matched case-insensitively) to read one section. Find slugs and languages with list_studies."
+        "requires": "MCP Pass, MCP Team or Firm Pass API key (the Consultant and Legend web plans do not open it) — consultant tier or above",
+        "description": "Read a study's text: without `section` returns the section list and introduction, then pass a heading as `section`. Slugs from list_studies. Paid: MCP Pass or Firm Pass key."
       },
       {
         "name": "get_academy_module",
-        "title": "Read an Academy module (Consultant tier)",
+        "title": "Read an Academy module",
         "read_only": true,
-        "requires": "subscriber API key — consultant tier or above",
-        "description": "Read one Academy training module in full — body, learning objectives and summary, EN and FR — the written course corpus the €29.90 Consultant Pass sells. Requires a subscriber API key (Authorization: Bearer alk_…), Consultant tier or above; without one this tool refuses and `find_academy_modules` keeps serving the catalogue. Takes the module id (`M001`) or its slug (`datasphere-foundations`), both matched case-insensitively — `find_academy_modules` returns both on every row, and `query_knowledge_graph` returns the same ids as `module:M001` node ids, so a graph walk now ENDS somewhere. Unlike `get_study`, the whole module is served in one call: the longest body measured is 17 865 characters, two orders of magnitude under the response ceiling, so sectioning it would cost the caller context without protecting anything."
+        "requires": "MCP Pass, MCP Team or Firm Pass API key (the Consultant and Legend web plans do not open it) — consultant tier or above",
+        "description": "Read one Academy module in full (body, objectives, summary) by id or slug from find_academy_modules; `lang` picks one language. Paid: MCP Pass or Firm Pass key."
       },
       {
         "name": "find_sap_clients",
-        "title": "Search the SAP end-customer corpus (Legend tier)",
+        "title": "Search the SAP end-customer corpus",
         "read_only": true,
-        "requires": "subscriber API key — legend tier or above",
-        "description": "Search the SAP END-CUSTOMER corpus — the companies that RUN SAP, not the firms that sell services (those are search_firms). This is the paid Legend+ dataset locked away from the public surface on 2026-07-08; it requires a subscriber API key, Legend tier or above. Verification status is SERVED, never silently filtered: `sap_client_verification_status` and `status` are columns on every row ('verified' on ~550 of ~21k rows), and you decide what standard of proof your answer needs. `product` filters on the detected-adoption flags every profile already carries (the `uses_*` columns get_sap_client_profile serves): it keeps only rows where that product was DETECTED. A row it drops is 'not detected by our detection pass', never 'does not use it' — detection is a positive signal with no negative counterpart."
+        "requires": "MCP Pass, MCP Team or Firm Pass API key (the Consultant and Legend web plans do not open it) — legend tier or above",
+        "description": "Search the SAP END-CUSTOMER corpus (companies that run SAP); each row says its verification status. Paid: MCP Pass or Firm Pass key."
       },
       {
         "name": "get_sap_client_profile",
-        "title": "One SAP end-customer profile (Legend tier)",
+        "title": "One SAP end-customer profile",
         "read_only": true,
-        "requires": "subscriber API key — legend tier or above",
-        "description": "The full profile of one SAP end-customer — SAP footprint (products in use, modules known), analytics solutions, identity and evidence fields. Requires a subscriber API key, Legend tier or above. `id` comes verbatim from find_sap_clients.rows[].id."
+        "requires": "MCP Pass, MCP Team or Firm Pass API key (the Consultant and Legend web plans do not open it) — legend tier or above",
+        "description": "One SAP end-customer's full profile (products in use, modules, analytics solutions, evidence) by id from find_sap_clients. Paid: MCP Pass or Firm Pass key."
+      },
+      {
+        "name": "get_expansion_brief",
+        "title": "Expansion brief for a target region",
+        "read_only": true,
+        "requires": "MCP Pass, MCP Team or Firm Pass API key (the Consultant and Legend web plans do not open it) — legend tier or above",
+        "description": "Brief for entering a region: providers there (local vs group), SAP end-customer counts by country and industry, live opportunities, brand families present in both regions. Paid: MCP Pass or Firm Pass key."
+      },
+      {
+        "name": "find_partner_candidates",
+        "title": "Local partner or acquisition candidates for a market entry",
+        "read_only": true,
+        "requires": "MCP Pass, MCP Team or Firm Pass API key (the Consultant and Legend web plans do not open it) — legend tier or above",
+        "description": "Rank local service providers of a country or region as partner or acquisition candidates; local_only (default) excludes foreign groups' subsidiaries. Paid: MCP Pass or Firm Pass key."
       },
       {
         "name": "get_firm_intel",
-        "title": "Firm intelligence profile (Legend tier)",
+        "title": "Firm intelligence profile",
         "read_only": true,
-        "requires": "subscriber API key — legend tier or above",
-        "description": "The paid intelligence profile of a services firm — SAP practice size and partner level, delivery flags per product, typical day rate and seniority, notable clients, analytics practice summary, and a LinkedIn company URL (present on ~39% of the corpus — glassdoor_rating, glassdoor_reviews_count and linkedin_followers are null on the entire corpus as of 2026-08-10, absence here is a data gap, not a signal). Requires a subscriber API key, Legend tier or above. Person-shaped fields (contacts, founders, leadership, recruiters, postal addresses) are NEVER served by this endpoint at any tier — they remain behind the platform's signed-URL path. Search by name; the public directory (search_firms) is a different, wider population."
+        "requires": "MCP Pass, MCP Team or Firm Pass API key (the Consultant and Legend web plans do not open it) — legend tier or above",
+        "description": "Intelligence profile of a services firm: SAP practice size, partner level, products delivered, typical day rate, notable clients. Search by name, country, product or engagement mode; a null is a data gap. Paid: MCP Pass or Firm Pass key."
+      },
+      {
+        "name": "submit_brief",
+        "title": "Submit a private SAP need",
+        "read_only": false,
+        "requires": "MCP Pass, MCP Team or Firm Pass API key (the Consultant and Legend web plans do not open it) — legend tier or above",
+        "description": "ACTION: deposit an SAP need as a private brief, matched every 6 h against consenting consultants; nothing is e-mailed. Paid: MCP Pass or Firm Pass key."
+      },
+      {
+        "name": "request_introduction",
+        "title": "Brief selection and introductions",
+        "read_only": false,
+        "requires": "MCP Pass, MCP Team or Firm Pass API key (the Consultant and Legend web plans do not open it) — legend tier or above",
+        "description": "ACTION: a brief's anonymised selection, or with candidate_ref an introduction request the consultant answers in the app. Paid: MCP Pass or Firm Pass key."
       }
     ],
     "resources": [
@@ -356,11 +435,11 @@
     "prompts": [
       {
         "name": "brief_sap_analytics_market",
-        "description": "Assemble a sourced, cited briefing on the SAP analytics services market for one country: who the providers are, what is on the radar, what the day rates look like and what has just happened."
+        "description": "Assemble a sourced, cited briefing on the SAP AI & analytics services market for one country: who the providers are, what is on the radar, what the day rates look like and what has just happened."
       },
       {
         "name": "explain_sap_analytics_term",
-        "description": "Explain one SAP analytics term from the Analytics Legends encyclopaedia and cite the canonical URL."
+        "description": "Explain one SAP AI & analytics term from the Analytics Legends encyclopaedia and cite the canonical URL."
       },
       {
         "name": "shortlist_firms_for_requirement",
@@ -387,8 +466,8 @@
   "canonical_manifest": "https://analyticslegends.ai/.well-known/agent.json",
   "documentation_url": "https://analyticslegends.ai/llms.txt",
   "generated_by": "scripts/sync-mcp-manifest.mjs (mcp_version · server_info · capabilities · tool_count · status · remotes) + scripts/sync-agent-manifests.mjs (description counts) + scripts/sync-app-version.mjs (version)",
-  "generated_at": "2026-08-18",
-  "updated_at": "2026-08-18",
+  "generated_at": "2026-11-10",
+  "updated_at": "2026-11-29",
   "remotes": [
     {
       "type": "streamable-http",

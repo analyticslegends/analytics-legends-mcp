@@ -34,7 +34,7 @@ lists the official SAP, AWS and community servers, verified on their own pages.
 
 ```bash
 claude mcp add --transport http analytics-legends https://analyticslegends.ai/mcp
-# with a subscriber key, to open the eight gated tools:
+# with a subscriber key, to open the ten gated tools:
 claude mcp add --transport http analytics-legends https://analyticslegends.ai/mcp \
   --header "Authorization: Bearer alk_…"
 ```
@@ -69,7 +69,7 @@ analyticslegends.ai account, not a delegated identity.
 </details>
 
 <details>
-<summary><b>With a subscriber key</b> (opens the eight gated tools)</summary>
+<summary><b>With a subscriber key</b> (opens the ten gated tools)</summary>
 
 ```json
 {
@@ -91,14 +91,20 @@ surface — this README is a copy, and a copy can drift.
 
 ---
 
-## The 22 tools
+## The 25 tools
 
-**Fourteen are public and unauthenticated.** Eight need a subscriber key; they are
-**listed and refuse by name**, never hidden — an agent can see what it is missing.
-Three open at Consultant, five at Legend, and the MCP Pass opens all eight.
+**Fifteen are public and unauthenticated.** Ten need a key; they are **listed and refuse
+by name**, never hidden — an agent can see what it is missing. The MCP Pass (or a Firm
+Pass seat) opens all ten.
+
+**Start with `find_answers`** for an SAP AI & analytics *problem* asked in English, French
+or German (agents in production, Joule value, the BW 7.5 cliff, BDC vs Datasphere vs
+Databricks…): it returns the tracked challenge, what shipped, what is announced and the
+page to cite.
 
 | Tool | Answers |
 |---|---|
+| `find_answers` | An SAP AI & analytics problem, asked in EN, FR or DE: short answer, what shipped, what is announced, next steps, page to cite |
 | `search_firms` | Which SAP analytics providers match a country, kind, free text |
 | `count_firms_by` | A counting question in one call, instead of a page of rows |
 | `get_firm` | One organisation from the published directory |
@@ -121,8 +127,12 @@ Three open at Consultant, five at Legend, and the MCP Pass opens all eight.
 | 🔒 `get_firm_intel` | A firm's practice size, partner level, delivery flags |
 | 🔒 `get_expansion_brief` | Before opening in another region: providers, SAP end-customers and openings there, and the brand families bridging your home region to it |
 | 🔒 `find_partner_candidates` | The local providers of a target country or region to partner with, subcontract to, or acquire |
+| 🔒 `submit_brief` | **Action:** deposit an SAP need as a private brief, matched every 6 h against consenting consultants; nothing is e-mailed |
+| 🔒 `request_introduction` | **Action:** a brief's anonymised selection, or an introduction request the consultant answers in the app |
 
-Every tool is annotated `readOnlyHint: true`. The server writes nothing, anywhere.
+Every read tool is annotated `readOnlyHint: true`. The only two tools that write are the
+two **actions** above, `readOnlyHint: false`: they record a private brief or an
+introduction request on the platform, and send no e-mail.
 
 ---
 
@@ -154,10 +164,11 @@ Retrieval with attribution is permitted. **Training-data use is not.**
 
 ## Subscriptions
 
-The eight gated tools open with an
-[analyticslegends.ai](https://analyticslegends.ai/pricing/) subscription (Consultant or
-above), or with the **MCP Pass** (€39.90/month) — the machine-access subscription: this
-server's entire paid tranche, no web subscriber screens.
+The ten gated tools open with the **MCP Pass** (€29.90/month or €299/year) — the
+machine-access subscription: this server's entire paid tranche — or with a **Firm Pass**
+seat key. The Consultant and Legend web plans do **not** include MCP access. A free key
+pages the public tools and gets a small daily taste of the paid ones:
+[analyticslegends.ai/mcp-server](https://analyticslegends.ai/mcp-server/#get-a-key).
 
 ---
 
