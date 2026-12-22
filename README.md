@@ -2,6 +2,8 @@
 
 # Analytics Legends — SAP AI & Analytics MCP Server
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-analyticslegends-analytics-legends-mcp-d53471be/badge.svg)](https://www.tensorblock.co/mcp/servers/github-analyticslegends-analytics-legends-mcp-d53471be)
+
 A **read-only** [Model Context Protocol](https://modelcontextprotocol.io) server over a
 curated corpus of the **SAP AI & analytics services market**: who delivers SAP Business AI
 and Joule, Business Data Cloud, SAP Datasphere, SAP Analytics Cloud and BW/4HANA work, what the contract market
